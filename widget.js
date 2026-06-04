@@ -29,7 +29,7 @@
   };
 
   // ── State ─────────────────────────────────────────────────────────────────────
-  var state = { mode: 'idle', hoveredEl: null, draft: null, itemType: 'todo', typeLocked: false, status: 'idle' };
+  var state = { mode: 'idle', hoveredEl: null, draft: null, itemType: 'todo', typeLocked: false, status: 'idle', screenshot: null };
   var raf = 0;
   var pinRaf = 0;
   var rootEl = null;
@@ -114,6 +114,15 @@
       '.aw-author{width:100%;box-sizing:border-box;margin-top:8px;background:var(--aw-surface);border:1px solid var(--aw-border);border-radius:8px;font-size:12px;padding:8px 10px;font-family:inherit;color:var(--aw-text);outline:none}',
       '.aw-author:focus{border-color:var(--aw-accent);box-shadow:0 0 0 3px var(--aw-accent-soft)}',
       '.aw-author::placeholder{color:var(--aw-text-3)}',
+      '.aw-shot{margin-top:10px}',
+      '.aw-shot-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.aw-shot-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;background:var(--aw-surface);color:var(--aw-text-2);border:1px solid var(--aw-border);transition:all 0.15s ease}',
+      '.aw-shot-btn:hover{color:var(--aw-text);border-color:var(--aw-accent)}',
+      '.aw-shot-btn:focus-visible{outline:2px solid var(--aw-accent);outline-offset:2px}',
+      '.aw-shot-hint{font-size:11px;color:var(--aw-text-3)}',
+      '.aw-shot-preview{position:relative;display:inline-block;margin-top:10px}',
+      '.aw-shot-thumb{display:block;max-height:90px;max-width:100%;border-radius:8px;border:1px solid var(--aw-border)}',
+      '.aw-shot-clear{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;border:none;cursor:pointer;background:var(--aw-text);color:var(--aw-bg);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:var(--aw-shadow-sm)}',
       '.aw-actions{display:flex;align-items:center;justify-content:space-between;margin-top:12px}',
       '.aw-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:8px;font-size:12px;font-weight:500;border:none;cursor:pointer;transition:all 0.15s ease;line-height:1}',
       '.aw-btn:disabled{opacity:0.4;cursor:default}',
@@ -150,6 +159,15 @@
         '</div>',
         '<textarea id="aw-input" placeholder="What needs to change?" rows="3"></textarea>',
         '<input class="aw-author" id="aw-author" type="text" placeholder="Your name or email (optional)" autocomplete="name">',
+        '<div class="aw-shot" id="aw-shot">',
+          '<div class="aw-shot-row">',
+            '<label class="aw-shot-btn" for="aw-file"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Attach</label>',
+            '<button class="aw-shot-btn" id="aw-capture" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Capture screen</button>',
+            '<span class="aw-shot-hint">or paste (Ctrl/⌘+V)</span>',
+          '</div>',
+          '<input id="aw-file" type="file" accept="image/*" style="display:none">',
+          '<div class="aw-shot-preview" id="aw-shot-preview" style="display:none"><img class="aw-shot-thumb" id="aw-shot-thumb" alt="Screenshot preview"><button class="aw-shot-clear" id="aw-shot-clear" type="button" aria-label="Remove screenshot">×</button></div>',
+        '</div>',
         '<div class="aw-actions">',
           '<button class="aw-btn aw-btn-secondary" id="aw-cancel" type="button">Cancel</button>',
           '<button class="aw-btn aw-btn-primary" id="aw-submit" type="button">Send feedback</button>',
@@ -231,6 +249,7 @@
     $('aw-selector').textContent = draft.selector;
     $('aw-input').value = '';
     $('aw-author').value = (function () { try { return localStorage.getItem('aw-author') || ''; } catch (e) { return ''; } })();
+    clearScreenshot();
     $('aw-status').textContent = '';
     $('aw-status').className = '';
     $('aw-highlight').style.display = 'none';
@@ -247,6 +266,7 @@
     $('aw-backdrop').style.display = 'none';
     state.draft = null;
     state.status = 'idle';
+    clearScreenshot();
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
     lastFocus = null;
   }
@@ -285,19 +305,23 @@
     descParts.push('**Viewport:** ' + window.innerWidth + '×' + window.innerHeight);
     descParts.push('**Browser:** ' + navigator.userAgent);
     descParts.push('**Captured:** ' + new Date().toISOString());
+    if (state.screenshot) descParts.push('**Screenshot:** attached');
+
+    var payload = {
+      project_name: CONFIG.projectName,
+      item_type: itemType,
+      title: title,
+      description: descParts.join('\n'),
+      source_url: window.location.href,
+      author: author || 'Annotation Widget',
+      priority: itemType === 'bug' ? 'high' : 'medium',
+    };
+    if (state.screenshot) payload.screenshot = state.screenshot;
 
     fetch(CONFIG.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': CONFIG.apiKey },
-      body: JSON.stringify({
-        project_name: CONFIG.projectName,
-        item_type: itemType,
-        title: title,
-        description: descParts.join('\n'),
-        source_url: window.location.href,
-        author: author || 'Annotation Widget',
-        priority: itemType === 'bug' ? 'high' : 'medium',
-      }),
+      body: JSON.stringify(payload),
     })
     .then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -357,6 +381,90 @@
         pin.el.style.top = rect.top + 'px';
       });
     });
+  }
+
+  // ── Screenshot ────────────────────────────────────────────────────────────────
+  function setScreenshot(dataUrl) {
+    state.screenshot = dataUrl;
+    $('aw-shot-thumb').src = dataUrl;
+    $('aw-shot-preview').style.display = 'inline-block';
+    updateSubmitState();
+  }
+
+  function clearScreenshot() {
+    state.screenshot = null;
+    var preview = $('aw-shot-preview');
+    if (preview) preview.style.display = 'none';
+    var file = $('aw-file');
+    if (file) file.value = '';
+  }
+
+  // Downscale + JPEG-compress so the payload stays bounded.
+  function compressImage(srcDataUrl, cb) {
+    var img = new Image();
+    img.onload = function () {
+      var maxW = 1280;
+      var scale = Math.min(1, maxW / img.width);
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      var out = c.toDataURL('image/jpeg', 0.7);
+      // ~1.37 chars per byte in base64 → cap around 1.2 MB encoded.
+      if (out.length > 1.65e6) out = c.toDataURL('image/jpeg', 0.5);
+      cb(out);
+    };
+    img.onerror = function () { cb(null); };
+    img.src = srcDataUrl;
+  }
+
+  function readFile(file, cb) {
+    if (!file || file.type.indexOf('image/') !== 0) { cb(null); return; }
+    var fr = new FileReader();
+    fr.onload = function () { compressImage(fr.result, cb); };
+    fr.onerror = function () { cb(null); };
+    fr.readAsDataURL(file);
+  }
+
+  // Native one-click capture via the Screen Capture API (no dependencies).
+  function captureScreen() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
+    var hidden = ['aw-popover', 'aw-backdrop', 'aw-highlight'].map($);
+    pins.forEach(function (p) { hidden.push(p.el); });
+    var restore = function () { hidden.forEach(function (el) { if (el) el.style.visibility = ''; }); };
+    hidden.forEach(function (el) { if (el) el.style.visibility = 'hidden'; });
+
+    var opts = { video: { displaySurface: 'browser' }, preferCurrentTab: true, audio: false };
+    var stream;
+    Promise.resolve(navigator.mediaDevices.getDisplayMedia(opts))
+      .then(function (s) {
+        stream = s;
+        var video = document.createElement('video');
+        video.srcObject = stream;
+        video.muted = true;
+        return video.play().then(function () {
+          return new Promise(function (resolve) {
+            requestAnimationFrame(function () {
+              var c = document.createElement('canvas');
+              c.width = video.videoWidth;
+              c.height = video.videoHeight;
+              c.getContext('2d').drawImage(video, 0, 0);
+              resolve(c.toDataURL('image/png'));
+            });
+          });
+        });
+      })
+      .then(function (dataUrl) {
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        restore();
+        if (dataUrl) compressImage(dataUrl, function (out) { if (out) setScreenshot(out); });
+      })
+      .catch(function () {
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        restore();
+        $('aw-status').className = 'aw-error';
+        $('aw-status').textContent = 'Screen capture unavailable — paste or attach an image instead.';
+      });
   }
 
   // ── Event binding ─────────────────────────────────────────────────────────────
@@ -429,6 +537,28 @@
     // Popover buttons
     $('aw-cancel').addEventListener('click', closePopover);
     $('aw-submit').addEventListener('click', submitFeedback);
+
+    // Screenshot: file attach, native capture, paste, remove
+    $('aw-file').addEventListener('change', function (e) {
+      readFile(e.target.files && e.target.files[0], function (out) { if (out) setScreenshot(out); });
+    });
+    if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+      $('aw-capture').addEventListener('click', captureScreen);
+    } else {
+      $('aw-capture').style.display = 'none';
+    }
+    $('aw-shot-clear').addEventListener('click', clearScreenshot);
+    document.addEventListener('paste', function (e) {
+      if (!state.draft || !e.clipboardData) return;
+      var items = e.clipboardData.items || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image/') === 0) {
+          e.preventDefault();
+          readFile(items[i].getAsFile(), function (out) { if (out) setScreenshot(out); });
+          break;
+        }
+      }
+    });
 
     // Input: live type detection + submit gating
     $('aw-input').addEventListener('input', function () {
