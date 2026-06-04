@@ -30,6 +30,7 @@ Standalone embeddable annotation tool — drop one `<script>` tag on any project
 - Optional **name/email** field, remembered between sessions
 - **Screenshots** — attach a file, paste from the clipboard (Ctrl/⌘+V), or one-click native screen capture; sent with the report as a `screenshot` field (the backend stores/displays it)
 - **Visual pins** — a numbered, color-coded marker drops on each annotated element and stays anchored as you scroll
+- **Local archive** (📋 button / **Shift+L**) — every sent annotation is saved in the browser, with one-click **Copy for Claude** prompts and an open → in-progress → done status you can track
 - Real **dark mode** (follows the OS, or force it with `data-theme`)
 - **Touch & mobile** support with a bottom-sheet popover on small screens
 - **Accessible** — dialog semantics, focus trapping, keyboard shortcuts, reduced-motion aware
@@ -44,6 +45,27 @@ Standalone embeddable annotation tool — drop one `<script>` tag on any project
 3. Click any element → popover appears with element info
 4. Pick a type, type feedback → hits Hermes Board webhook
 5. A pin marks the spot; the task appears under the project's **Feedback** area
+
+## Archive & the `AnnotationArchive` API
+
+Every annotation you send is **also** saved to a local archive (`localStorage`, per browser/origin) — the Hermes Board webhook flow is unchanged; the archive is additive. Open it with the **📋 button** beside the feedback button, or press **Shift+L**. Each entry has:
+
+- **Copy** — copies a ready-to-paste Claude prompt (task, page, element selector, details, and the item's `Archive ID`)
+- a **status** you cycle through open → in progress → done, plus **Copy all open** and **Clear done**
+
+Because the archive lives in the browser, an automation or agent that can run JavaScript **in the page** (a browser-driving agent, devtools, or a pasted console snippet) can read it and confirm completion via the global API:
+
+```js
+AnnotationArchive.list()            // → all items (clones); pass 'open'|'in_progress'|'done' to filter
+AnnotationArchive.get(id)           // → one item
+AnnotationArchive.done(id)          // mark complete (fires an "aw:archive-change" window event)
+AnnotationArchive.setStatus(id, s)  // 'open' | 'in_progress' | 'done'
+AnnotationArchive.remove(id)        // delete one
+AnnotationArchive.clearDone()       // remove all done items
+AnnotationArchive.clear()           // wipe the archive
+```
+
+Each **Copy for Claude** prompt ends with the exact `AnnotationArchive.done('<id>')` line to run, so the agent can mark the task done when it finishes. (A coding agent that never touches the browser can't reach `localStorage`; for that workflow, back the archive with Hermes Board instead.)
 
 ## Self-referencing
 
