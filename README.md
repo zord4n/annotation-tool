@@ -28,6 +28,7 @@ Standalone embeddable annotation tool — drop one `<script>` tag on any project
 - Click (or tap) any element to select it
 - **Type picker** — choose Bug / Feature / Todo, or prefix text with `bug:`/`feature:`/`todo:` to auto-classify
 - Optional **name/email** field, remembered between sessions
+- **Screenshots** — attach a file, paste from the clipboard (Ctrl/⌘+V), or one-click native screen capture; sent with the report as a `screenshot` field (the backend stores/displays it)
 - **Visual pins** — a numbered, color-coded marker drops on each annotated element and stays anchored as you scroll
 - Real **dark mode** (follows the OS, or force it with `data-theme`)
 - **Touch & mobile** support with a bottom-sheet popover on small screens
