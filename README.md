@@ -19,25 +19,30 @@ Standalone embeddable annotation tool — drop one `<script>` tag on any project
 | `data-webhook` | No | Hermes Board default | Webhook endpoint URL |
 | `data-api-key` | No | — | API key for webhook auth (required if auth is enabled) |
 | `data-position` | No | `br` | Button position: `br`, `bl`, `tr`, `tl` |
+| `data-theme` | No | `auto` | Color theme: `auto`, `light`, `dark` |
+| `data-require-email` | No | off | If present, a name/email is required before sending |
 
 ## Features
 
 - **Shift+A** to toggle annotation mode
-- Click any element to select it
-- Type feedback in the popover
-- **Prefix with `bug:`**, `feature:`, or `todo:` to auto-classify
+- Click (or tap) any element to select it
+- **Type picker** — choose Bug / Feature / Todo, or prefix text with `bug:`/`feature:`/`todo:` to auto-classify
+- Optional **name/email** field, remembered between sessions
+- **Visual pins** — a numbered, color-coded marker drops on each annotated element and stays anchored as you scroll
+- Real **dark mode** (follows the OS, or force it with `data-theme`)
+- **Touch & mobile** support with a bottom-sheet popover on small screens
+- **Accessible** — dialog semantics, focus trapping, keyboard shortcuts, reduced-motion aware
+- Captures page URL, viewport size, browser, and timestamp with each report
 - Works on any framework (React, Svelte, Vue, plain HTML)
-- Single file, zero dependencies, 5KB gzipped
-- Dark/light aware
-- Screenshot capture (browser-dependent)
+- Single file, zero dependencies
 
 ## How it works
 
 1. Load the script on any page
 2. User presses Shift+A (or clicks the floating button)
 3. Click any element → popover appears with element info
-4. Type feedback → hits Hermes Board webhook
-5. Task appears under the project's **Feedback** area
+4. Pick a type, type feedback → hits Hermes Board webhook
+5. A pin marks the spot; the task appears under the project's **Feedback** area
 
 ## Self-referencing
 
