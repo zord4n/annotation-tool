@@ -34,6 +34,8 @@
   var pinRaf = 0;
   var rootEl = null;
   var pins = [];
+  var archive = [];
+  var archiveOpen = false;
   var lastFocus = null;
 
   // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -144,8 +146,39 @@
       '.aw-pin[data-t="feature"]{background:#0A84FF}',
       '.aw-pin[data-t="todo"]{background:#8e8e93}',
       '.aw-pin-tip{position:fixed;z-index:2147483647;max-width:220px;background:var(--aw-bg);color:var(--aw-text);border:1px solid var(--aw-border);border-radius:8px;box-shadow:var(--aw-shadow);padding:8px 10px;font-size:12px;pointer-events:none;display:none}',
+      // Archive toggle button + open-count badge
+      '.aw-btn-archive{position:fixed;width:40px;height:40px;border-radius:50%;border:1px solid var(--aw-border);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s ease;pointer-events:auto;z-index:2147483645;background:var(--aw-bg);color:var(--aw-text-2);box-shadow:var(--aw-shadow-sm)}',
+      '.aw-btn-archive:hover{color:var(--aw-accent);border-color:var(--aw-accent)}',
+      '.aw-btn-archive:focus-visible{outline:2px solid var(--aw-accent);outline-offset:2px}',
+      '.aw-count{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--aw-error);color:#fff;font-size:10px;font-weight:700;display:none;align-items:center;justify-content:center;box-sizing:border-box}',
+      // Archive panel
+      '.aw-archive{position:fixed;z-index:2147483646;width:340px;max-width:92vw;max-height:70vh;display:none;flex-direction:column;background:var(--aw-bg);border:1px solid var(--aw-border);border-radius:12px;box-shadow:var(--aw-shadow);pointer-events:auto;overflow:hidden}',
+      '.aw-archive-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--aw-border)}',
+      '.aw-archive-head h3{margin:0;font-size:13px;font-weight:600;color:var(--aw-text);flex:1}',
+      '.aw-archive-tools{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--aw-border);flex-wrap:wrap}',
+      '.aw-mini{font-size:11px;font-weight:500;padding:4px 8px;border-radius:6px;border:1px solid var(--aw-border);background:var(--aw-surface);color:var(--aw-text-2);cursor:pointer;transition:all 0.12s ease}',
+      '.aw-mini:hover{color:var(--aw-text);border-color:var(--aw-accent)}',
+      '.aw-mini:focus-visible{outline:2px solid var(--aw-accent);outline-offset:1px}',
+      '.aw-archive-filter{font-size:11px;color:var(--aw-text-2);background:var(--aw-surface);border:1px solid var(--aw-border);border-radius:6px;padding:3px 6px;font-family:inherit}',
+      '.aw-archive-list{overflow-y:auto;padding:6px;flex:1}',
+      '.aw-empty{padding:24px 14px;text-align:center;color:var(--aw-text-3);font-size:12px}',
+      '.aw-row{display:flex;gap:8px;padding:8px;border-radius:8px}',
+      '.aw-row:hover{background:var(--aw-surface)}',
+      '.aw-row.done{opacity:0.55}',
+      '.aw-row.done .aw-row-title{text-decoration:line-through}',
+      '.aw-row-dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;margin-top:5px}',
+      '.aw-row[data-t="bug"] .aw-row-dot{background:#ff3b30}',
+      '.aw-row[data-t="feature"] .aw-row-dot{background:#0A84FF}',
+      '.aw-row[data-t="todo"] .aw-row-dot{background:#8e8e93}',
+      '.aw-row-body{flex:1;min-width:0}',
+      '.aw-row-title{font-size:12px;font-weight:500;color:var(--aw-text);word-break:break-word}',
+      '.aw-row-meta{font-size:10px;color:var(--aw-text-3);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap}',
+      '.aw-row-actions{display:flex;gap:4px;margin-top:6px}',
+      '.aw-chip{font-size:10px;font-weight:600;padding:2px 6px;border-radius:5px;border:1px solid var(--aw-border);background:var(--aw-surface);color:var(--aw-text-2);cursor:pointer}',
+      '.aw-chip:hover{color:var(--aw-text);border-color:var(--aw-accent)}',
+      '.aw-row-thumb{max-height:40px;border-radius:4px;border:1px solid var(--aw-border);margin-top:6px;display:block}',
       // Mobile bottom-sheet + larger touch target
-      '@media (max-width:480px){.aw-popover{top:auto;left:0;right:0;bottom:0;transform:none;width:100%;max-width:100%;border-radius:16px 16px 0 0;animation:aw-fade 0.2s ease}.aw-btn-toggle{width:48px;height:48px}}',
+      '@media (max-width:480px){.aw-popover,.aw-archive{top:auto !important;left:0 !important;right:0 !important;bottom:0 !important;transform:none;width:100%;max-width:100%;max-height:80vh;border-radius:16px 16px 0 0;animation:aw-fade 0.2s ease}.aw-btn-toggle,.aw-btn-archive{width:48px;height:48px}}',
       '@media (prefers-reduced-motion:reduce){.aw-popover,.aw-backdrop,.aw-badge-dot{animation:none}}',
       '</style>',
       '<div class="aw-highlight" id="aw-highlight" style="display:none"></div>',
@@ -176,6 +209,19 @@
       '</div>',
       '<div class="aw-badge" id="aw-badge" aria-live="polite" style="display:none"><span class="aw-badge-dot"></span> Click any element to annotate</div>',
       '<div class="aw-pin-tip" id="aw-pin-tip"></div>',
+      '<div class="aw-archive" id="aw-archive" role="dialog" aria-label="Annotation archive" style="display:none">',
+        '<div class="aw-archive-head"><h3 id="aw-archive-title">Archive</h3><button class="aw-mini" id="aw-archive-close" type="button" aria-label="Close archive">Close</button></div>',
+        '<div class="aw-archive-tools">',
+          '<select class="aw-archive-filter" id="aw-archive-filter" aria-label="Filter"><option value="all">All</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="done">Done</option></select>',
+          '<button class="aw-mini" id="aw-archive-copyall" type="button">Copy all open</button>',
+          '<button class="aw-mini" id="aw-archive-cleardone" type="button">Clear done</button>',
+        '</div>',
+        '<div class="aw-archive-list" id="aw-archive-list"></div>',
+      '</div>',
+      '<button class="aw-btn-archive" id="aw-archive-btn" type="button" aria-label="Open archive (Shift+L)" title="Archive (Shift+L)">',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
+        '<span class="aw-count" id="aw-archive-count">0</span>',
+      '</button>',
       '<button class="aw-btn-toggle" id="aw-toggle" type="button" aria-label="Open feedback (Shift+A)" title="Feedback (Shift+A)">',
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>',
       '</button>',
@@ -186,20 +232,26 @@
 
   function $(id) { return rootEl.querySelector('#' + id); }
 
-  // Apply data-position to the toggle button and badge.
+  // Apply data-position to the toggle button, archive button/panel, and badge.
   function applyPosition() {
     var pos = ['br', 'bl', 'tr', 'tl'].indexOf(CONFIG.position) >= 0 ? CONFIG.position : 'br';
     var vert = pos.charAt(0) === 't' ? 'top' : 'bottom';
     var horz = pos.charAt(1) === 'l' ? 'left' : 'right';
     var toggle = $('aw-toggle');
     var badge = $('aw-badge');
-    [toggle, badge].forEach(function (el) {
+    var archiveBtn = $('aw-archive-btn');
+    var panel = $('aw-archive');
+    [toggle, badge, archiveBtn, panel].forEach(function (el) {
       el.style.top = el.style.bottom = el.style.left = el.style.right = '';
     });
     toggle.style[vert] = '24px';
     toggle.style[horz] = '24px';
+    archiveBtn.style[vert] = '24px';
+    archiveBtn.style[horz] = '76px'; // sit beside the toggle
     badge.style[vert] = '72px';
     badge.style[horz] = '24px';
+    panel.style[vert] = '76px'; // anchored just past the buttons; grows away from the corner
+    panel.style[horz] = '24px';
   }
 
   function setMode(m) {
@@ -329,6 +381,16 @@
       $('aw-status').textContent = '✓ Sent!';
       state.status = 'done';
       addPin(state.draft, title, itemType);
+      var item = {
+        type: itemType, title: title, text: text,
+        selector: state.draft.selector, elementText: state.draft.text, tag: state.draft.tag,
+        pageUrl: window.location.href, pagePath: window.location.pathname,
+        viewport: window.innerWidth + '×' + window.innerHeight,
+        thumbnail: null, sentToHermes: true,
+      };
+      var shot = state.screenshot;
+      if (shot) makeThumb(shot, function (t) { item.thumbnail = t; addArchiveItem(item); });
+      else addArchiveItem(item);
       setTimeout(closePopover, 1200);
     })
     .catch(function (err) {
@@ -429,7 +491,7 @@
   // Native one-click capture via the Screen Capture API (no dependencies).
   function captureScreen() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
-    var hidden = ['aw-popover', 'aw-backdrop', 'aw-highlight'].map($);
+    var hidden = ['aw-popover', 'aw-backdrop', 'aw-highlight', 'aw-toggle', 'aw-archive-btn', 'aw-archive'].map($);
     pins.forEach(function (p) { hidden.push(p.el); });
     var restore = function () { hidden.forEach(function (el) { if (el) el.style.visibility = ''; }); };
     hidden.forEach(function (el) { if (el) el.style.visibility = 'hidden'; });
@@ -467,6 +529,172 @@
       });
   }
 
+  // ── Archive ───────────────────────────────────────────────────────────────────
+  var ARCHIVE_KEY = 'aw-archive';
+  var ARCHIVE_MAX = 50;
+
+  function loadArchive() {
+    try { archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]') || []; }
+    catch (e) { archive = []; }
+    if (!Array.isArray(archive)) archive = [];
+  }
+
+  // Persist; on quota errors, shed thumbnails from the oldest items, then trim.
+  function saveArchive() {
+    try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); return; }
+    catch (e) {}
+    for (var i = archive.length - 1; i >= 0; i--) {
+      if (archive[i].thumbnail) {
+        archive[i].thumbnail = null;
+        try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); return; } catch (e2) {}
+      }
+    }
+    while (archive.length > 1) {
+      archive.pop();
+      try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); return; } catch (e3) {}
+    }
+  }
+
+  function newId() { return 'aw_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // Small thumbnail (the full-size screenshot still goes to Hermes Board).
+  function makeThumb(srcDataUrl, cb) {
+    var img = new Image();
+    img.onload = function () {
+      var maxW = 320, scale = Math.min(1, maxW / img.width);
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.5));
+    };
+    img.onerror = function () { cb(null); };
+    img.src = srcDataUrl;
+  }
+
+  function addArchiveItem(obj) {
+    obj.id = newId();
+    obj.createdAt = new Date().toISOString();
+    obj.status = 'open';
+    archive.unshift(obj);
+    if (archive.length > ARCHIVE_MAX) archive = archive.slice(0, ARCHIVE_MAX);
+    saveArchive();
+    renderArchive();
+  }
+
+  function findItem(id) { for (var i = 0; i < archive.length; i++) if (archive[i].id === id) return archive[i]; return null; }
+
+  function setArchiveStatus(id, status) {
+    var it = findItem(id);
+    if (!it || ['open', 'in_progress', 'done'].indexOf(status) < 0) return false;
+    it.status = status;
+    saveArchive();
+    renderArchive();
+    try { window.dispatchEvent(new CustomEvent('aw:archive-change', { detail: { id: id, status: status } })); } catch (e) {}
+    return true;
+  }
+
+  function removeArchiveItem(id) {
+    var n = archive.length;
+    archive = archive.filter(function (it) { return it.id !== id; });
+    if (archive.length !== n) { saveArchive(); renderArchive(); }
+  }
+
+  function openCount() { return archive.filter(function (it) { return it.status !== 'done'; }).length; }
+
+  function relTime(iso) {
+    var d = Date.now() - new Date(iso).getTime();
+    var m = Math.round(d / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return m + 'm ago';
+    var h = Math.round(m / 60);
+    if (h < 24) return h + 'h ago';
+    return Math.round(h / 24) + 'd ago';
+  }
+
+  function copyText(text, btn) {
+    var done = function () { if (btn) { var old = btn.textContent; btn.textContent = 'Copied!'; setTimeout(function () { btn.textContent = old; }, 1200); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else { fallbackCopy(text, done); }
+  }
+  function fallbackCopy(text, cb) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    rootEl.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); cb(); } catch (e) {}
+    rootEl.removeChild(ta);
+  }
+
+  function itemPrompt(it) {
+    var lines = [
+      'Fix this ' + it.type + ' reported via annotation:', '',
+      '**Task:** ' + it.title,
+      '**Page:** ' + it.pageUrl,
+    ];
+    if (it.selector) lines.push('**Element:** `' + it.selector + '`');
+    if (it.elementText) lines.push('**Element text:** "' + it.elementText + '"');
+    if (it.text) lines.push('**Details:** ' + it.text);
+    lines.push('**Viewport:** ' + it.viewport + '   **Reported:** ' + it.createdAt);
+    lines.push('**Archive ID:** ' + it.id);
+    lines.push('');
+    lines.push('When done, mark complete by running in the page console:');
+    lines.push("  AnnotationArchive.done('" + it.id + "')");
+    return lines.join('\n');
+  }
+
+  function renderArchive() {
+    if (!rootEl) return;
+    var count = $('aw-archive-count');
+    var n = openCount();
+    count.textContent = String(n);
+    count.style.display = n > 0 ? 'flex' : 'none';
+    $('aw-archive-title').textContent = 'Archive (' + n + ' open)';
+    if (!archiveOpen) return;
+    var filter = $('aw-archive-filter').value;
+    var list = $('aw-archive-list');
+    var rows = archive.filter(function (it) { return filter === 'all' || it.status === filter; });
+    if (!rows.length) { list.innerHTML = '<div class="aw-empty">No annotations yet. Annotate an element and send feedback.</div>'; return; }
+    list.innerHTML = rows.map(function (it) {
+      var next = it.status === 'open' ? 'in_progress' : (it.status === 'in_progress' ? 'done' : 'open');
+      var label = it.status === 'open' ? 'Start' : (it.status === 'in_progress' ? 'Done' : 'Reopen');
+      var thumb = it.thumbnail ? '<img class="aw-row-thumb" src="' + it.thumbnail + '" alt="">' : '';
+      return '<div class="aw-row ' + (it.status === 'done' ? 'done' : '') + '" data-t="' + it.type + '" data-id="' + it.id + '">' +
+        '<span class="aw-row-dot"></span>' +
+        '<div class="aw-row-body">' +
+          '<div class="aw-row-title">' + escapeHtml(it.title) + '</div>' +
+          '<div class="aw-row-meta"><span>' + it.type + '</span><span>' + it.status.replace('_', ' ') + '</span><span>' + relTime(it.createdAt) + '</span></div>' +
+          thumb +
+          '<div class="aw-row-actions">' +
+            '<button class="aw-chip" data-act="copy">Copy</button>' +
+            '<button class="aw-chip" data-act="cycle" data-next="' + next + '">' + label + '</button>' +
+            '<button class="aw-chip" data-act="delete">Delete</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function toggleArchive(force) {
+    archiveOpen = (typeof force === 'boolean') ? force : !archiveOpen;
+    $('aw-archive').style.display = archiveOpen ? 'flex' : 'none';
+    if (archiveOpen) renderArchive();
+  }
+
+  // Public API so a browser-driving agent (or console snippet) can read/confirm tasks.
+  function exposeApi() {
+    var clone = function (it) { return JSON.parse(JSON.stringify(it)); };
+    window.AnnotationArchive = {
+      list: function (filter) { return archive.filter(function (it) { return !filter || it.status === filter; }).map(clone); },
+      get: function (id) { var it = findItem(id); return it ? clone(it) : null; },
+      setStatus: function (id, status) { return setArchiveStatus(id, status); },
+      done: function (id) { return setArchiveStatus(id, 'done'); },
+      remove: function (id) { removeArchiveItem(id); },
+      clearDone: function () { archive = archive.filter(function (it) { return it.status !== 'done'; }); saveArchive(); renderArchive(); },
+      clear: function () { archive = []; saveArchive(); renderArchive(); },
+    };
+  }
+
   // ── Event binding ─────────────────────────────────────────────────────────────
   function initEvents() {
     // Keyboard: Shift+A toggle, Escape close, Tab trap inside popover
@@ -475,7 +703,15 @@
         e.preventDefault();
         setMode(state.mode === 'idle' ? 'annotating' : 'idle');
       }
+      if (e.key === 'L' && e.shiftKey && !(e.metaKey || e.ctrlKey)) {
+        var t = e.target;
+        if (!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) {
+          e.preventDefault();
+          toggleArchive();
+        }
+      }
       if (e.key === 'Escape' && state.draft) closePopover();
+      else if (e.key === 'Escape' && archiveOpen) toggleArchive(false);
       if (e.key === 'Tab' && state.draft) trapFocus(e);
     });
 
@@ -524,6 +760,32 @@
     // Toggle button
     $('aw-toggle').addEventListener('click', function () {
       setMode(state.mode === 'idle' ? 'annotating' : 'idle');
+    });
+
+    // Archive: open/close, filter, copy-all, clear-done, and delegated row actions
+    $('aw-archive-btn').addEventListener('click', function () { toggleArchive(); });
+    $('aw-archive-close').addEventListener('click', function () { toggleArchive(false); });
+    $('aw-archive-filter').addEventListener('change', renderArchive);
+    $('aw-archive-copyall').addEventListener('click', function () {
+      var open = archive.filter(function (it) { return it.status !== 'done'; });
+      if (!open.length) return;
+      var text = open.map(function (it, i) { return (i + 1) + '. ' + itemPrompt(it); }).join('\n\n---\n\n');
+      copyText(text, this);
+    });
+    $('aw-archive-cleardone').addEventListener('click', function () {
+      archive = archive.filter(function (it) { return it.status !== 'done'; });
+      saveArchive(); renderArchive();
+    });
+    $('aw-archive-list').addEventListener('click', function (e) {
+      var btn = e.target.closest('.aw-chip');
+      if (!btn) return;
+      var row = e.target.closest('.aw-row');
+      if (!row) return;
+      var id = row.getAttribute('data-id');
+      var act = btn.getAttribute('data-act');
+      if (act === 'copy') { var it = findItem(id); if (it) copyText(itemPrompt(it), btn); }
+      else if (act === 'cycle') setArchiveStatus(id, btn.getAttribute('data-next'));
+      else if (act === 'delete') removeArchiveItem(id);
     });
 
     // Type chips
@@ -592,10 +854,16 @@
   }
 
   // ── Init ──────────────────────────────────────────────────────────────────────
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { createUI(); initEvents(); });
-  } else {
+  function boot() {
+    loadArchive();
     createUI();
     initEvents();
+    exposeApi();
+    renderArchive(); // sets the open-count badge from persisted items
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
   }
 })();
