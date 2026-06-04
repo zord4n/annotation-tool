@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Annotation Widget — Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; color: #1d1d1f; line-height: 1.6; }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    p { color: #8e8e93; margin-bottom: 24px; }
+    .card { background: #f5f5f7; border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+    .card h2 { font-size: 16px; margin-bottom: 4px; }
+    .card p { font-size: 13px; margin-bottom: 0; }
+    .btn { display: inline-block; padding: 8px 20px; background: #0A84FF; color: #fff; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 500; }
+    code { background: #e5e5ea; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+    pre { background: #1d1d1f; color: #fff; padding: 16px; border-radius: 8px; font-size: 12px; overflow-x: auto; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <h1>Annotation Widget — Demo</h1>
+  <p>Press <strong>Shift+A</strong> or click the floating button to annotate anything on this page.</p>
+
+  <div class="card">
+    <h2>What is this?</h2>
+    <p>A standalone, framework-agnostic annotation tool. Drop one <code>&lt;script&gt;</code> tag on any site. Click elements, type feedback, it posts to your webhook.</p>
+  </div>
+
+  <div class="card">
+    <h2>Usage</h2>
+    <p>Replace the data attributes with your project details:</p>
+    <pre>&lt;script src="https://zord4n.github.io/annotation-tool/widget.js"
+        data-project="My Project"
+        data-webhook="https://..."
+        data-api-key="your-key"&gt;&lt;/script&gt;</pre>
+  </div>
+
+  <div class="card">
+    <h2>Tips</h2>
+    <p>Prefix your feedback with <code>bug:</code>, <code>feature:</code>, or <code>todo:</code> to auto-classify. Works on any framework — React, Svelte, Vue, or plain HTML.</p>
+  </div>
+
+  <p><a class="btn" href="https://github.com/zord4n/annotation-tool" target="_blank">View on GitHub →</a></p>
+
+  <!-- Load the widget — update API key for your env -->
+  <script src="widget.js"
+          data-project="Annotation Tool (Demo)"
+          data-api-key="f93dfc5bf64412d185c9f905ae57baf3e945ffdb5ce81204540be2c0b5ed2129"></script>
+</body>
+</html>
